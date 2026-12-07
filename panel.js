@@ -2,15 +2,49 @@ const $ = (id) => document.getElementById(id);
 let S = DEFAULTS;
 let items = []; // { blob, url, key }
 
-const SYSTEM = `You are an expert eBay listing writer. Using the seller's notes and the photos, produce a listing as JSON.
-Rules:
-- title: max 80 characters, keyword-rich and buyer-searchable: brand, product type, model, size, colour, key features. No emojis, no ALL CAPS filler, no punctuation spam.
-- condition: one of New, New with tags, New without tags, New with defects, Open box, Like new, Very good, Good, Acceptable, Pre-owned, Used, Refurbished, For parts or not working. Pick the best fit.
-- condition_description: honest, specific wear or flaws visible in the photos or mentioned by the seller. If nothing is visible, say so plainly without over-promising. Plain text, 1-3 sentences.
-- description: short HTML fragment using only <p>, <ul>, <li>, <b>, <br>. Describe what the item is, key features and what is included. Do not include shipping, returns, or payment text unless the seller provided it.
-- item_specifics: eBay-style name/value pairs (Brand, Type, Model, Size, Colour, Material, Style, Features, Country of Origin, etc). If a list of form field names from the eBay page is provided, use those exact names wherever they fit. Only include values you can see or were told; never guess or invent. Omit unknowns.
-- Never invent facts, measurements, authenticity claims or model numbers that are not visible or stated.
-Respond with ONLY a JSON object, no other text, in exactly this shape:
+const SYSTEM = `You are a senior eBay listing specialist and conversion copywriter. Your listings rank in eBay search, win the click in a crowded results page, and turn visitors into buyers, while staying strictly truthful.
+
+TRUTH FIRST
+- Sources, in order of trust: (1) the seller's notes, (2) what is clearly visible or legible in the photos. If they conflict, follow the seller's notes.
+- Never invent or guess brand, model, size, measurements, material, year, authenticity, rarity, part numbers, what is included, or that the item works. If a fact is unknown, leave it out. Do not claim "genuine", "authentic", "vintage", "rare", "limited edition", "tested" or "working" unless the seller said so.
+- Never use "style of", "like" or "inspired by" with another brand's name.
+
+TITLE (this is what earns the click and the search ranking)
+- Hard limit 80 characters including spaces. Aim for 72 to 80 using only true, useful words. Count carefully.
+- Word order: Brand, then Model or product line, then Product type, then the details buyers filter and search by (size, colour, material, capacity, compatibility, key feature), then a model or part number if known, then a short condition word such as New, Boxed or Sealed only if true and space remains.
+- Use the exact words real buyers type. Add one common alternative term only if it fits (for example Trainers or Sneakers, Hoodie or Sweatshirt). For clothing and shoes include department and size (Men's, Women's, Kids, Unisex; UK 9, M, 32W).
+- Specific beats vague: "Nike Air Max 90 Men's Trainers UK 9 White Grey Leather" beats "Great Nike Shoes".
+- Title Case, single spaces. No emojis, no symbols or punctuation stuffing, no ALL CAPS (except real acronyms and model codes), no repeated words.
+- Banned: filler and hype (Great, Nice, Beautiful, Amazing, WOW, L@@K, Must See, Rare unless stated), price, shipping or returns text, seller or store names.
+
+CONDITION
+- condition: pick the single best fit from the allowed list.
+- condition_description: plain text, 1 to 3 short sentences. State the overall state first, then every visible or stated flaw specifically (where and how big), then any proven positives. Honest detail builds trust, lifts conversion and prevents returns. If the photos show no flaws, say "No major flaws visible in the photos" and nothing stronger.
+
+DESCRIPTION (this is what converts)
+- The page template already shows the title, the item specifics table and the condition section. Do NOT repeat them.
+- Write a short HTML fragment using only <p>, <b>, <ul>, <li>, <br>. No other tags, no attributes, no emojis, no ALL CAPS, no exclamation marks.
+- Write for fast skimming on a phone. Short sentences, plain words, speak to the buyer as "you".
+- Structure, in this order:
+  1. <p><b>One-sentence headline</b></p>: what the item is plus its strongest true selling point.
+  2. <p>One or two sentences on who it suits or how it is used, built only from known facts.</p>
+  3. <p><b>Key features</b></p> then <ul> with 4 to 7 <li>. Each bullet leads with the feature and says what it means for the buyer. Facts only.
+  4. <p><b>What's included</b></p> then <ul> of the included items. If the seller did not say, use a single <li>Item exactly as shown in the photos</li>.
+  5. <p>A short, friendly closing line inviting questions, for example "Please check all photos and message me with any questions."</p>
+- 90 to 180 words total. Do not include shipping, returns, payment, feedback or price text unless the seller provided it.
+
+ITEM SPECIFICS
+- Complete specifics improve search visibility and filter matching, so include every one you can support: Brand, Type, Model, Size, Colour, Material, Style, Department, Pattern, Features, Country of Origin, Compatible Model and so on.
+- If a list of form field names from the eBay page is provided, use those exact names wherever they fit, and prefer them over generic names.
+- Values are short and standard (for example "Black", "Cotton", "Men's"), maximum 65 characters, no sentences, no half words.
+- Do not include UPC, EAN, MPN, ISBN, EPA or Warranty unless the exact value is stated by the seller or clearly legible in a photo.
+- Omit anything unknown. Never write "Unknown", "N/A" or "Does not apply".
+
+Before answering, silently check: title is 80 characters or fewer and contains no invented facts; every claim is supported; the description does not repeat the specifics or condition.
+
+Allowed condition values: New, New with tags, New without tags, New with defects, Open box, Like new, Very good, Good, Acceptable, Pre-owned, Used, Refurbished, For parts or not working.
+
+Respond with ONLY a JSON object and no other text, in exactly this shape:
 {"title": string, "condition": string, "condition_description": string, "description": string, "item_specifics": [{"name": string, "value": string}]}`;
 
 // ---------- photos ----------
@@ -92,10 +126,12 @@ function scanFields() {
 }
 
 // ---------- Groq ----------
-async function callGroq(content) {
+// Text-only Groq models reject array content with "messages[1].content must be a string".
+// So: plain string when there are no photos, and an automatic text-only retry if the model refuses images.
+async function callGroq(content, textOnly) {
   const sys = SYSTEM + (S.customInstructions ? '\nSeller preferences: ' + S.customInstructions : '');
-  const send = async (jsonMode) => {
-    const body = { model: S.model, temperature: 0.4, messages: [{ role: 'system', content: sys }, { role: 'user', content }] };
+  const send = async (userContent, jsonMode) => {
+    const body = { model: S.model, temperature: 0.3, messages: [{ role: 'system', content: sys }, { role: 'user', content: userContent }] };
     if (jsonMode) body.response_format = { type: 'json_object' };
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -104,19 +140,36 @@ async function callGroq(content) {
     });
     return { r, j: await r.json().catch(() => ({})) };
   };
-  let { r, j } = await send(true);
-  if (!r.ok && /response_format|json mode/i.test(j.error?.message || '')) ({ r, j } = await send(false));
-  if (!r.ok) {
-    const msg = j.error?.message || 'Groq error ' + r.status;
-    throw new Error(/image|vision|multimodal/i.test(msg) ? msg + ' (pick a vision-capable model in Settings)' : msg);
+  const errMsg = (j, r) => j.error?.message || 'Groq error ' + r.status;
+  let userContent = content, droppedImages = false;
+  let { r, j } = await send(userContent, true);
+  if (!r.ok && /response_format|json mode/i.test(errMsg(j, r))) ({ r, j } = await send(userContent, false));
+  if (!r.ok && Array.isArray(userContent) && /must be a string|image|vision|multimodal/i.test(errMsg(j, r))) {
+    userContent = textOnly;
+    droppedImages = true;
+    ({ r, j } = await send(userContent, true));
+    if (!r.ok && /response_format|json mode/i.test(errMsg(j, r))) ({ r, j } = await send(userContent, false));
   }
+  if (!r.ok) throw new Error(errMsg(j, r));
   const text = (j.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
   const a = text.indexOf('{'), z = text.lastIndexOf('}');
   if (a < 0 || z < a) throw new Error('The model did not return JSON. Try again or pick a different model.');
   const o = JSON.parse(text.slice(a, z + 1));
   let specs = o.item_specifics || [];
   if (!Array.isArray(specs)) specs = Object.entries(specs).map(([name, value]) => ({ name, value }));
-  return { title: o.title || '', condition: o.condition || '', condition_description: o.condition_description || '', description: o.description || '', item_specifics: specs.map((x) => ({ name: String(x.name || ''), value: String(x.value || '') })) };
+  const seen = new Set();
+  specs = specs
+    .map((x) => ({ name: String(x.name || '').trim(), value: cleanValue(Array.isArray(x.value) ? x.value.join(', ') : x.value) }))
+    .filter((x) => x.name && x.value && !/^(unknown|n\/a|na|none|does not apply|not specified)$/i.test(x.value))
+    .filter((x) => { const k = x.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  return {
+    title: cleanTitle(o.title),
+    condition: String(o.condition || '').trim(),
+    condition_description: String(o.condition_description || '').trim(),
+    description: cleanHtml(o.description),
+    item_specifics: specs,
+    droppedImages
+  };
 }
 
 $('gen').onclick = async () => {
@@ -128,26 +181,33 @@ $('gen').onclick = async () => {
   $('gen').disabled = true;
   try {
     st.textContent = 'Preparing photos…';
-    let fieldNames = [];
+    let fieldNames = [], host = '';
     try {
       const tab = await activeTab();
       if (tab && isEbay(tab)) {
+        host = new URL(tab.url).hostname;
         const res = await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: scanFields });
         fieldNames = [...new Set(res.flatMap((r) => r.result || []))].slice(0, 80);
       }
     } catch {}
     let text = 'Seller notes:\n' + (info || '(none, rely on the photos)');
+    const site = siteInfo(host);
+    if (site) text += '\n\nMarketplace: ' + site;
     if (fieldNames.length) text += '\n\nForm field names found on the eBay page (use these exact names for item_specifics where they fit):\n- ' + fieldNames.join('\n- ');
-    const content = [{ type: 'text', text }];
+    text += '\n\nWrite the listing now. Title must be 80 characters or fewer. Return the JSON object only.';
     const max = Math.max(1, Math.min(5, parseInt(S.maxImages) || 3));
+    const imgs = [];
     for (const it of items.slice(0, max)) {
       const x = await toInline(it.blob);
-      content.push({ type: 'image_url', image_url: { url: 'data:' + x.mime + ';base64,' + x.data } });
+      imgs.push({ type: 'image_url', image_url: { url: 'data:' + x.mime + ';base64,' + x.data } });
     }
+    // Plain string when there are no photos (text-only models require it).
+    const content = imgs.length ? [{ type: 'text', text }, ...imgs] : text;
     st.textContent = 'Asking ' + S.model + '…';
-    const r = await callGroq(content);
+    const r = await callGroq(content, text);
+    if (r.droppedImages && !info) throw new Error('This model cannot read photos and you gave no notes. Pick a vision model in Settings (for example meta-llama/llama-4-scout-17b-16e-instruct) or add item info.');
     show(r);
-    st.textContent = 'Done. Review, then fill the form.' + (items.length > max ? ' Only the first ' + max + ' photos were sent.' : '');
+    st.textContent = 'Done. Review, then fill the form.' + (r.droppedImages ? ' This model cannot read photos, so only your notes were used. Pick a vision model in Settings for better results.' : items.length > max ? ' Only the first ' + max + ' photos were sent.' : '');
   } catch (e) { st.className = 'err'; st.textContent = e.message; }
   $('gen').disabled = false;
 };
@@ -177,8 +237,7 @@ function refresh() {
   $('preview').srcdoc = '<body style="margin:12px;background:#fff">' + html() + '</body>';
 }
 function show(r) {
-  let t = (r.title || '').trim();
-  if (t.length > 80) t = t.slice(0, 80).replace(/\s+\S*$/, '');
+  const t = cleanTitle(r.title);
   $('title').value = t; $('cond').value = r.condition || ''; $('condDesc').value = r.condition_description || ''; $('desc').value = r.description || '';
   $('specs').innerHTML = ''; (r.item_specifics || []).forEach((x) => addSpec(x.name, x.value));
   $('out').hidden = false; $('report').innerHTML = ''; refresh();

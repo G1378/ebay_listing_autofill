@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "eBay Listing Builder (Groq)",
   "version": "1.0.0",
-  "description": "Turn item notes and photos into an eBay title, item specifics, condition notes and a branded HTML description using Gemini.",
+  "description": "Turn item notes and photos into an eBay title, item specifics, condition notes and a branded HTML description using Groq.",
   "permissions": [
     "storage",
     "scripting",

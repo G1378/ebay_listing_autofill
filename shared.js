@@ -59,3 +59,59 @@ function renderTemplate(tpl, d, s) {
   };
   return tpl.replace(/\{\{\s*([A-Z_]+)\s*\}\}/g, (m, k) => (k in map ? map[k] : m));
 }
+
+
+// ---------- output hygiene (used by panel.js) ----------
+// Cut at a word boundary so we never leave half words.
+function cutAtWord(t, max) {
+  t = String(t || '');
+  if (t.length <= max) return t;
+  const c = t.slice(0, max);
+  const i = c.lastIndexOf(' ');
+  return (i > max * 0.6 ? c.slice(0, i) : c).replace(/[\s,;:\-–—|/&+]+$/, '');
+}
+
+// Title: strip emoji, symbol spam and double spaces, then cap at eBay's 80 characters.
+function cleanTitle(t) {
+  t = String(t || '')
+    .replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '')
+    .replace(/\bL@+K\b!*|\bWOW\b!*|\bMUST SEE\b|\bFREE\s+(P&P|P\+P|POST(AGE)?|SHIPPING|DELIVERY)\b/gi, '')
+    .replace(/["“”`~^*_=<>{}\[\]\\@]/g, '')
+    .replace(/[!?.]{1,}\s*$/g, '')
+    .replace(/\s*[|•·]+\s*/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return cutAtWord(t, 80);
+}
+
+// Item specific values: eBay caps them at 65 characters.
+function cleanValue(v) {
+  return cutAtWord(String(v || '').replace(/\s+/g, ' ').trim(), 65);
+}
+
+// Description: allow only the tags the template expects; drop scripts, styles and every attribute.
+function cleanHtml(h) {
+  return String(h || '')
+    .replace(/<(script|style|iframe|object|embed)[\s\S]*?<\/\1>/gi, '')
+    .replace(/<\/?(?!(?:p|ul|li|b|br)\b)[a-z][^>]*>/gi, '')
+    .replace(/<(p|ul|li|b|br)\b[^>]*?>/gi, '<$1>')
+    .replace(/<\/(p|ul|li|b)\b[^>]*>/gi, '</$1>')
+    .trim();
+}
+
+// Map the eBay site to wording the model should use.
+function siteInfo(host) {
+  const h = String(host || '').toLowerCase();
+  const m = [
+    [/ebay\.co\.uk$/, 'eBay UK. Use British English (colour, trainers), UK sizes, metric units, GBP.'],
+    [/ebay\.ie$/, 'eBay Ireland. Use British English, EU/UK sizes, metric units, EUR.'],
+    [/ebay\.com\.au$/, 'eBay Australia. Use British English, metric units, AUD.'],
+    [/ebay\.ca$/, 'eBay Canada. Use Canadian English, CAD.'],
+    [/ebay\.de$/, 'eBay Germany. Write in English unless the seller wrote in German.'],
+    [/ebay\.fr$/, 'eBay France. Write in English unless the seller wrote in French.'],
+    [/ebay\.it$/, 'eBay Italy. Write in English unless the seller wrote in Italian.'],
+    [/ebay\.es$/, 'eBay Spain. Write in English unless the seller wrote in Spanish.'],
+    [/ebay\.com$/, 'eBay US. Use American English (color, sneakers), US sizes, imperial units, USD.']
+  ].find(([re]) => re.test(h));
+  return m ? m[1] : '';
+}
