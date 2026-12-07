@@ -1,0 +1,27 @@
+:root{--bg:#fff;--fg:#1f2328;--mut:#656d76;--bd:#d0d7de;--ac:#0b5fff;--ac2:#e8f0ff;--ok:#1a7f37;--err:#cf222e;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#161b22;--fg:#e6edf3;--mut:#8d96a0;--bd:#30363d;--ac:#4c8dff;--ac2:#1c2a44;--ok:#3fb950;--err:#f85149}}
+body{margin:0;padding:14px;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg)}
+h1{font-size:16px;margin:0}
+h2{font-size:14px;margin:18px 0 6px}
+label.l{display:block;font-weight:600;margin:12px 0 4px}
+input,textarea,select{width:100%;box-sizing:border-box;padding:7px 9px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:inherit;font:inherit}
+textarea{resize:vertical;min-height:70px}
+textarea.code{font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;min-height:260px}
+button{font:inherit;padding:7px 12px;border-radius:6px;border:1px solid var(--bd);background:transparent;color:inherit;cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.mut{color:var(--mut);font-size:12px}
+#drop{border:1.5px dashed var(--bd);border-radius:8px;padding:14px;text-align:center;color:var(--mut);cursor:pointer}
+#drop.over{border-color:var(--ac);background:var(--ac2)}
+#thumbs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.th{position:relative;width:56px;height:56px}
+.th img{width:100%;height:100%;object-fit:cover;border-radius:6px;border:1px solid var(--bd)}
+.th b{position:absolute;top:-6px;right:-6px;width:18px;height:18px;line-height:17px;text-align:center;border-radius:9px;background:#333;color:#fff;cursor:pointer;font-size:12px}
+.sp{display:flex;gap:6px;margin-bottom:6px}
+.sp input:first-child{width:38%}
+.sp button{padding:4px 9px}
+.ok{color:var(--ok)}.err{color:var(--err)}
+iframe{width:100%;height:320px;border:1px solid var(--bd);border-radius:6px;background:#fff}
+.stack>*{margin-top:8px}
+code{background:var(--ac2);padding:1px 4px;border-radius:4px}

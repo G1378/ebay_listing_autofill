@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>eBay Listing Builder</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div class="row"><h1>Listing builder</h1><button id="settings" type="button">Settings</button></div>
+
+<label class="l" for="info">Item info</label>
+<textarea id="info" placeholder="Brand, model, size, flaws, what's included, anything the photos don't show…"></textarea>
+
+<label class="l">Photos</label>
+<div id="drop">Drop, click, or paste photos here</div>
+<input id="fileInput" type="file" accept="image/*" multiple hidden>
+<div class="row" style="margin-top:8px"><button id="grab" type="button">Grab photos from this eBay page</button><span id="photoCount" class="mut"></span></div>
+<div id="thumbs"></div>
+
+<div class="row" style="margin-top:14px;justify-content:flex-start">
+  <button id="gen" class="p" type="button">Generate listing</button>
+  <span id="status" class="mut"></span>
+</div>
+
+<div id="out" hidden>
+  <hr>
+  <div class="row"><label class="l" for="title" style="margin:0">Title</label><span id="count" class="mut"></span></div>
+  <input id="title">
+
+  <label class="l" for="cond">Condition</label>
+  <input id="cond" list="conds">
+  <datalist id="conds"><option value="New"><option value="New with tags"><option value="New without tags"><option value="New with defects"><option value="Open box"><option value="Like new"><option value="Very good"><option value="Good"><option value="Acceptable"><option value="Pre-owned"><option value="Used"><option value="Refurbished"><option value="For parts or not working"></datalist>
+
+  <label class="l" for="condDesc">Condition description</label>
+  <textarea id="condDesc"></textarea>
+
+  <label class="l">Item specifics</label>
+  <div id="specs"></div>
+  <button id="addSpec" type="button">Add specific</button>
+
+  <label class="l" for="desc">Description (HTML, goes into {{DESCRIPTION}})</label>
+  <textarea id="desc" class="code" style="min-height:120px"></textarea>
+
+  <label class="l">Final description preview</label>
+  <iframe id="preview" sandbox=""></iframe>
+
+  <div class="row" style="margin-top:12px;justify-content:flex-start">
+    <button id="fill" class="p" type="button">Fill eBay form</button>
+    <button id="copy" type="button">Copy HTML</button>
+  </div>
+  <div id="report" class="stack"></div>
+</div>
+
+<script src="shared.js"></script>
+<script src="panel.js"></script>
+</body></html>

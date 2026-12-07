@@ -1,0 +1,44 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>eBay Listing Builder settings</title><link rel="stylesheet" href="style.css">
+<style>body{max-width:860px;margin:0 auto;padding:24px}</style></head>
+<body>
+<h1>eBay Listing Builder settings</h1>
+
+<h2>Gemini</h2>
+<label class="l" for="apiKey">API key</label>
+<input id="apiKey" type="password" placeholder="Paste your key from Google AI Studio" autocomplete="off">
+<p class="mut">Stored only in this browser (chrome.storage.local) and sent only to generativelanguage.googleapis.com.</p>
+<label class="l" for="model">Model</label>
+<div class="row">
+  <input id="model" list="models" placeholder="gemini-2.5-flash">
+  <button id="loadModels" type="button">Load models</button>
+</div>
+<datalist id="models"><option value="gemini-2.5-flash"><option value="gemini-2.5-pro"><option value="gemini-2.5-flash-lite"></datalist>
+<div id="modelStatus" class="mut"></div>
+<label class="l" for="customInstructions">Extra writing instructions (optional)</label>
+<textarea id="customInstructions" placeholder="e.g. Use British English. Mention smoke-free home. Keep tone friendly."></textarea>
+
+<h2>Brand</h2>
+<label class="l" for="brandName">Brand name</label>
+<input id="brandName">
+<label class="l" for="logoUrl">Logo URL</label>
+<input id="logoUrl" placeholder="https://i.ebayimg.com/…/logo.png">
+<p class="mut">eBay only allows HTTPS-hosted images in descriptions. Upload your logo to eBay (e.g. as a listing photo) or any HTTPS host and paste the link.</p>
+
+<h2>HTML template</h2>
+<p class="mut">Placeholders: <code>{{BRAND_NAME}}</code> <code>{{LOGO_URL}}</code> <code>{{LOGO_IMG}}</code> <code>{{TITLE}}</code> <code>{{DESCRIPTION}}</code> <code>{{CONDITION}}</code> <code>{{CONDITION_DESCRIPTION}}</code> <code>{{ITEM_SPECIFICS_TABLE}}</code> <code>{{ITEM_SPECIFICS_LIST}}</code>. Use inline styles only; eBay removes scripts and external CSS.</p>
+<textarea id="template" class="code" spellcheck="false"></textarea>
+<div class="row" style="margin-top:8px;justify-content:flex-start">
+  <button id="reset" type="button">Reset template</button>
+</div>
+
+<h2>Preview</h2>
+<iframe id="preview" sandbox=""></iframe>
+
+<div class="row" style="margin-top:16px;justify-content:flex-start">
+  <button id="save" class="p" type="button">Save settings</button>
+  <span id="status" class="mut"></span>
+</div>
+<script src="shared.js"></script>
+<script src="options.js"></script>
+</body></html>
