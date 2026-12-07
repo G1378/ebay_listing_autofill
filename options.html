@@ -4,17 +4,20 @@
 <body>
 <h1>eBay Listing Builder settings</h1>
 
-<h2>Gemini</h2>
+<h2>Groq</h2>
 <label class="l" for="apiKey">API key</label>
-<input id="apiKey" type="password" placeholder="Paste your key from Google AI Studio" autocomplete="off">
-<p class="mut">Stored only in this browser (chrome.storage.local) and sent only to generativelanguage.googleapis.com.</p>
-<label class="l" for="model">Model</label>
+<input id="apiKey" type="password" placeholder="gsk_… from console.groq.com/keys" autocomplete="off">
+<p class="mut">Stored only in this browser (chrome.storage.local) and sent only to api.groq.com.</p>
+<label class="l" for="model">Model (must support image input)</label>
 <div class="row">
-  <input id="model" list="models" placeholder="gemini-2.5-flash">
+  <input id="model" list="models" placeholder="meta-llama/llama-4-scout-17b-16e-instruct">
   <button id="loadModels" type="button">Load models</button>
 </div>
-<datalist id="models"><option value="gemini-2.5-flash"><option value="gemini-2.5-pro"><option value="gemini-2.5-flash-lite"></datalist>
-<div id="modelStatus" class="mut"></div>
+<datalist id="models"><option value="meta-llama/llama-4-scout-17b-16e-instruct"><option value="meta-llama/llama-4-maverick-17b-128e-instruct"><option value="qwen/qwen3.6-27b"></datalist>
+<div id="modelStatus" class="mut">Groq's model list changes often. Check console.groq.com/docs/vision for current vision models.</div>
+<label class="l" for="maxImages">Max photos sent per request</label>
+<input id="maxImages" type="number" min="1" max="5" style="width:80px">
+<p class="mut">Groq vision models accept 3 to 5 images per request depending on the model. Extra photos are ignored.</p>
 <label class="l" for="customInstructions">Extra writing instructions (optional)</label>
 <textarea id="customInstructions" placeholder="e.g. Use British English. Mention smoke-free home. Keep tone friendly."></textarea>
 

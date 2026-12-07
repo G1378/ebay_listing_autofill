@@ -2,18 +2,6 @@ const $ = (id) => document.getElementById(id);
 let S = DEFAULTS;
 let items = []; // { blob, url, key }
 
-const SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    title: { type: 'STRING' },
-    condition: { type: 'STRING' },
-    condition_description: { type: 'STRING' },
-    description: { type: 'STRING' },
-    item_specifics: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, value: { type: 'STRING' } }, required: ['name', 'value'] } }
-  },
-  required: ['title', 'condition', 'condition_description', 'description', 'item_specifics']
-};
-
 const SYSTEM = `You are an expert eBay listing writer. Using the seller's notes and the photos, produce a listing as JSON.
 Rules:
 - title: max 80 characters, keyword-rich and buyer-searchable: brand, product type, model, size, colour, key features. No emojis, no ALL CAPS filler, no punctuation spam.
@@ -21,7 +9,9 @@ Rules:
 - condition_description: honest, specific wear or flaws visible in the photos or mentioned by the seller. If nothing is visible, say so plainly without over-promising. Plain text, 1-3 sentences.
 - description: short HTML fragment using only <p>, <ul>, <li>, <b>, <br>. Describe what the item is, key features and what is included. Do not include shipping, returns, or payment text unless the seller provided it.
 - item_specifics: eBay-style name/value pairs (Brand, Type, Model, Size, Colour, Material, Style, Features, Country of Origin, etc). If a list of form field names from the eBay page is provided, use those exact names wherever they fit. Only include values you can see or were told; never guess or invent. Omit unknowns.
-- Never invent facts, measurements, authenticity claims or model numbers that are not visible or stated.`;
+- Never invent facts, measurements, authenticity claims or model numbers that are not visible or stated.
+Respond with ONLY a JSON object, no other text, in exactly this shape:
+{"title": string, "condition": string, "condition_description": string, "description": string, "item_specifics": [{"name": string, "value": string}]}`;
 
 // ---------- photos ----------
 function addBlob(blob, key) {
@@ -79,10 +69,10 @@ const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.
 async function toInline(blob) {
   try {
     const bmp = await createImageBitmap(blob);
-    const sc = Math.min(1, 1280 / Math.max(bmp.width, bmp.height));
+    const sc = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
     c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-    const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+    const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8));
     return { mime: 'image/jpeg', data: await b64(out) };
   } catch { return { mime: blob.type || 'image/jpeg', data: await b64(blob) }; }
 }
@@ -101,37 +91,43 @@ function scanFields() {
   return [...out];
 }
 
-// ---------- Gemini ----------
-async function callGemini(parts) {
-  const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(S.model) + ':generateContent';
+// ---------- Groq ----------
+async function callGroq(content) {
   const sys = SYSTEM + (S.customInstructions ? '\nSeller preferences: ' + S.customInstructions : '');
-  const r = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.apiKey },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: sys }] },
-      contents: [{ role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, temperature: 0.4 }
-    })
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error?.message || 'Gemini error ' + r.status);
-  const c = j.candidates?.[0];
-  const text = (c?.content?.parts || []).map((p) => p.text || '').join('').replace(/^```(?:json)?|```$/g, '').trim();
-  if (!text) throw new Error('Gemini returned nothing' + (c?.finishReason ? ' (' + c.finishReason + ')' : '') + '.');
-  return JSON.parse(text);
+  const send = async (jsonMode) => {
+    const body = { model: S.model, temperature: 0.4, messages: [{ role: 'system', content: sys }, { role: 'user', content }] };
+    if (jsonMode) body.response_format = { type: 'json_object' };
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + S.apiKey },
+      body: JSON.stringify(body)
+    });
+    return { r, j: await r.json().catch(() => ({})) };
+  };
+  let { r, j } = await send(true);
+  if (!r.ok && /response_format|json mode/i.test(j.error?.message || '')) ({ r, j } = await send(false));
+  if (!r.ok) {
+    const msg = j.error?.message || 'Groq error ' + r.status;
+    throw new Error(/image|vision|multimodal/i.test(msg) ? msg + ' (pick a vision-capable model in Settings)' : msg);
+  }
+  const text = (j.choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+  const a = text.indexOf('{'), z = text.lastIndexOf('}');
+  if (a < 0 || z < a) throw new Error('The model did not return JSON. Try again or pick a different model.');
+  const o = JSON.parse(text.slice(a, z + 1));
+  let specs = o.item_specifics || [];
+  if (!Array.isArray(specs)) specs = Object.entries(specs).map(([name, value]) => ({ name, value }));
+  return { title: o.title || '', condition: o.condition || '', condition_description: o.condition_description || '', description: o.description || '', item_specifics: specs.map((x) => ({ name: String(x.name || ''), value: String(x.value || '') })) };
 }
 
 $('gen').onclick = async () => {
   const st = $('status'); st.className = 'mut';
   S = await getSettings();
   const info = $('info').value.trim();
-  if (!S.apiKey) { st.className = 'err'; st.textContent = 'Add your Gemini API key in Settings.'; return; }
+  if (!S.apiKey) { st.className = 'err'; st.textContent = 'Add your Groq API key in Settings.'; return; }
   if (!info && !items.length) { st.className = 'err'; st.textContent = 'Add some item info or photos first.'; return; }
   $('gen').disabled = true;
   try {
     st.textContent = 'Preparing photos…';
-    const parts = [];
     let fieldNames = [];
     try {
       const tab = await activeTab();
@@ -142,12 +138,16 @@ $('gen').onclick = async () => {
     } catch {}
     let text = 'Seller notes:\n' + (info || '(none, rely on the photos)');
     if (fieldNames.length) text += '\n\nForm field names found on the eBay page (use these exact names for item_specifics where they fit):\n- ' + fieldNames.join('\n- ');
-    parts.push({ text });
-    for (const it of items) { const x = await toInline(it.blob); parts.push({ inline_data: { mime_type: x.mime, data: x.data } }); }
+    const content = [{ type: 'text', text }];
+    const max = Math.max(1, Math.min(5, parseInt(S.maxImages) || 3));
+    for (const it of items.slice(0, max)) {
+      const x = await toInline(it.blob);
+      content.push({ type: 'image_url', image_url: { url: 'data:' + x.mime + ';base64,' + x.data } });
+    }
     st.textContent = 'Asking ' + S.model + '…';
-    const r = await callGemini(parts);
+    const r = await callGroq(content);
     show(r);
-    st.textContent = 'Done. Review, then fill the form.';
+    st.textContent = 'Done. Review, then fill the form.' + (items.length > max ? ' Only the first ' + max + ' photos were sent.' : '');
   } catch (e) { st.className = 'err'; st.textContent = e.message; }
   $('gen').disabled = false;
 };

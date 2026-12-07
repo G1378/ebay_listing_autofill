@@ -21,7 +21,8 @@ const DEFAULT_TEMPLATE = `<div style="font-family:Arial,Helvetica,sans-serif;max
 
 const DEFAULTS = {
   apiKey: '',
-  model: 'gemini-2.5-flash',
+  model: 'meta-llama/llama-4-scout-17b-16e-instruct',
+  maxImages: 3,
   brandName: 'Your Brand',
   logoUrl: '',
   customInstructions: '',

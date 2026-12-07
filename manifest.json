@@ -1,9 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "eBay Listing Builder (Gemini)",
+  "name": "eBay Listing Builder (Groq)",
   "version": "1.0.0",
   "description": "Turn item notes and photos into an eBay title, item specifics, condition notes and a branded HTML description using Gemini.",
-  "permissions": ["storage", "scripting", "activeTab", "sidePanel"],
+  "permissions": [
+    "storage",
+    "scripting",
+    "activeTab",
+    "sidePanel"
+  ],
   "host_permissions": [
     "https://*.ebay.com/*",
     "https://*.ebay.co.uk/*",
@@ -15,10 +20,16 @@
     "https://*.ebay.ca/*",
     "https://*.ebay.com.au/*",
     "https://*.ebayimg.com/*",
-    "https://generativelanguage.googleapis.com/*"
+    "https://api.groq.com/*"
   ],
-  "background": { "service_worker": "background.js" },
-  "side_panel": { "default_path": "panel.html" },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
   "options_page": "options.html",
-  "action": { "default_title": "eBay Listing Builder" }
+  "action": {
+    "default_title": "eBay Listing Builder"
+  }
 }

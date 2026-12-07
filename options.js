@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const FIELDS = ['apiKey', 'model', 'customInstructions', 'brandName', 'logoUrl', 'template'];
+const FIELDS = ['apiKey', 'model', 'maxImages', 'customInstructions', 'brandName', 'logoUrl', 'template'];
 const SAMPLE = {
   title: 'Nike Air Max 90 Mens Trainers UK 9 White Grey Leather Sneakers',
   condition: 'Pre-owned',
@@ -33,15 +33,13 @@ $('loadModels').onclick = async () => {
   const key = $('apiKey').value.trim();
   const st = $('modelStatus');
   if (!key) { st.textContent = 'Enter your API key first.'; return; }
-  st.textContent = 'Loading…';
+  st.className = 'mut'; st.textContent = 'Loading…';
   try {
-    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } });
+    const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + key } });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error?.message || r.status);
-    const names = (j.models || [])
-      .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent') && /gemini/.test(m.name))
-      .map((m) => m.name.replace('models/', ''));
+    const names = (j.data || []).map((m) => m.id).filter((n) => !/whisper|tts|guard|orpheus|embed|prompt-guard/i.test(n)).sort();
     $('models').innerHTML = names.map((n) => '<option value="' + esc(n) + '">').join('');
-    st.textContent = names.length + ' models loaded. Click the field and pick one.';
+    st.textContent = names.length + ' models loaded. Click the field to pick one. Not all of them accept images, so see console.groq.com/docs/vision.';
   } catch (e) { st.textContent = 'Could not load models: ' + e.message; st.className = 'err'; }
 };
